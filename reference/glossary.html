@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScienceClaw 术语表 · Glossary</title>
+<style>
+  :root{
+    --ink:#1a1a1a; --muted:#6b6b6b; --rule:#e3ddd0; --bg:#fffef9;
+    --accent:#7a1f1f; --code-bg:#f4f1e8; --link:#7a1f1f;
+  }
+  *{box-sizing:border-box}
+  html{font-size:17px}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Iowan Old Style","Palatino Linotype","Palatino",Georgia,"Songti SC","STSong",serif;
+    line-height:1.55; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:760px; margin:0 auto; padding:4rem 1.6rem 6rem}
+  header{border-bottom:2px solid var(--ink); padding-bottom:1rem; margin-bottom:2rem}
+  .kicker{font-size:.72rem; letter-spacing:.22em; text-transform:uppercase; color:var(--accent); font-family:ui-sans-serif,system-ui,sans-serif; margin:0 0 .5rem}
+  h1{font-size:2rem; margin:0; font-weight:600; letter-spacing:-.01em}
+  .sub{color:var(--muted); font-size:.95rem; margin:.6rem 0 0}
+  dl{margin:0}
+  .term{border-bottom:1px solid var(--rule); padding:1.05rem 0}
+  .term:last-child{border-bottom:none}
+  dt{font-weight:600; font-size:1.06rem; display:flex; align-items:baseline; gap:.6rem; flex-wrap:wrap}
+  dt .en{color:var(--muted); font-weight:400; font-size:.85rem; font-family:ui-sans-serif,system-ui,sans-serif}
+  dd{margin:.35rem 0 0; color:#2c2c2c}
+  code{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace; font-size:.82em; background:var(--code-bg); padding:.08em .35em; border-radius:3px}
+  .anchor{display:inline-block; margin-top:.35rem; font-size:.78rem; color:var(--muted); font-family:ui-sans-serif,system-ui,sans-serif}
+  a{color:var(--link); text-decoration:none; border-bottom:1px solid rgba(122,31,31,.3)}
+  a:hover{border-bottom-color:var(--link)}
+  .nav{margin-top:2.5rem; padding-top:1.2rem; border-top:1px solid var(--rule); font-family:ui-sans-serif,system-ui,sans-serif; font-size:.85rem}
+  @media print{body{background:#fff} .wrap{padding:1rem} a{border:none;color:var(--ink)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <p class="kicker">ScienceClaw · Reference</p>
+  <h1>术语表 Glossary</h1>
+  <p class="sub">本项目反复出现的核心词汇。每节课都遵循这里的定义。带 <code>文件:行</code> 的是本仓库的真实代码锚点。</p>
+</header>
+
+<dl>
+
+  <div class="term">
+    <dt>智能体 <span class="en">Agent</span></dt>
+    <dd>一个能「自己决定下一步做什么」的 LLM 程序：它不是回答一句就停，而是反复「思考 → 调用工具 → 看结果 → 再思考」，直到任务完成。本项目里，一个 agent 实例由 <code>deep_agent()</code> 工厂创建。</dd>
+    <span class="anchor">deepagent/agent.py:315</span>
+  </div>
+
+  <div class="term">
+    <dt>智能体循环 <span class="en">Agentic Loop / ReAct Loop</span></dt>
+    <dd>整个引擎的心脏：<b>模型 → 工具 → 模型</b> 的循环。模型输出「我要调用工具 X」，系统执行工具，把结果塞回去，模型再决定下一步；当模型不再要求调用任何工具时，循环结束。</dd>
+    <span class="anchor">由 runner.py:515 的 <code>agent.astream(...)</code> 驱动</span>
+  </div>
+
+  <div class="term">
+    <dt>LangGraph</dt>
+    <dd>最底层的编排框架。它把智能体的流程画成一张<b>图</b>：节点（Node）是计算步骤，边（Edge）是流向。关键在于这张图是<b>有环的</b>（cyclical）—— 正是这个环让「循环」转得起来。<a href="https://docs.langchain.com/oss/python/langgraph/overview">官方 overview</a></dd>
+  </div>
+
+  <div class="term">
+    <dt>DeepAgents</dt>
+    <dd>LangChain 在 LangGraph 之上封装的「开箱即用智能体骨架」，自带四件套：任务规划（<code>write_todos</code>）、虚拟文件系统、子智能体、记忆。本项目用它的 <code>create_deep_agent()</code> 一次性把图建好。<a href="https://docs.langchain.com/oss/python/deepagents/overview">官方文档</a></dd>
+    <span class="anchor">deepagent/agent.py:486</span>
+  </div>
+
+  <div class="term">
+    <dt>状态 <span class="en">State</span></dt>
+    <dd>循环每一轮共享、读写的那份数据。最核心的字段是 <code>messages</code>（对话消息列表）。本项目的入参就是 <code>{"messages": [...]}</code>。会话级的持久状态另存在 <code>ScienceSession</code> 里。</dd>
+    <span class="anchor">runner.py:468 · sessions.py:43</span>
+  </div>
+
+  <div class="term">
+    <dt>节点 / 边 <span class="en">Node / Edge</span></dt>
+    <dd>图的两种零件。<b>节点</b>＝一步计算（如「调模型」节点、「执行工具」节点）；<b>边</b>＝从一个节点到下一个的连线。model 节点 → tool 节点 → 回到 model 节点，就构成那个环。</dd>
+  </div>
+
+  <div class="term">
+    <dt>消息 <span class="en">Message: Human / AI / Tool</span></dt>
+    <dd>对话的三种基本单元。<code>HumanMessage</code>＝用户输入；<code>AIMessage</code>＝模型输出（可能带 <code>tool_calls</code>）；<code>ToolMessage</code>＝工具执行结果。循环就是在 <code>messages</code> 列表后面不断追加这三种消息。</dd>
+  </div>
+
+  <div class="term">
+    <dt>工具 <span class="en">Tool</span></dt>
+    <dd>模型可以「调用」的一个函数。本项目分四层：① 内置（<code>web_search</code>/<code>web_crawl</code>…）② ToolUniverse 1900+ 科学工具 ③ 沙箱文件/执行 ④ 用户自定义 <code>@tool</code>（从 <code>Tools/</code> 热加载）。</dd>
+    <span class="anchor">静态工具表 deepagent/agent.py:237</span>
+  </div>
+
+  <div class="term">
+    <dt>工具绑定 <span class="en">Tool binding</span></dt>
+    <dd>把工具的「名字 + 参数schema + 说明」告诉模型，模型才知道有哪些工具、怎么调。<code>create_deep_agent(tools=...)</code> 在建图时完成绑定。</dd>
+  </div>
+
+  <div class="term">
+    <dt>中间件 <span class="en">Middleware</span></dt>
+    <dd>包在工具调用「外面」的拦截层，可在工具执行前后插手。本项目用它来：把超大结果转存成文件（<code>ToolResultOffloadMiddleware</code>）、把每次工具调用变成 SSE 事件推给前端（<code>SSEMonitoringMiddleware</code>）。</dd>
+    <span class="anchor">deepagent/sse_middleware.py</span>
+  </div>
+
+  <div class="term">
+    <dt>子智能体 <span class="en">Sub-agent</span></dt>
+    <dd>主智能体可以把一个复杂子任务「外包」给一个上下文隔离的子智能体（如创建技能/工具时）。它继承同一套工具与后端，但带有额外的策略约束。</dd>
+    <span class="anchor">GENERAL_PURPOSE_SUBAGENT · agent.py:484</span>
+  </div>
+
+  <div class="term">
+    <dt>文件后端 <span class="en">Backend (CompositeBackend)</span></dt>
+    <dd>智能体读写文件时的「路由表」。<code>/builtin-skills/</code> 走只读内置后端，<code>/skills/</code> 走可过滤后端，其余路径走真正的沙箱（<code>FullSandboxBackend</code>，远程 REST）。</dd>
+    <span class="anchor">deepagent/full_sandbox_backend.py</span>
+  </div>
+
+  <div class="term">
+    <dt>技能 <span class="en">Skill / SKILL.md</span></dt>
+    <dd>给智能体看的「操作手册」（不是可执行代码）。一个 <code>SKILL.md</code> 描述某类复杂任务的步骤与规则。智能体用 <code>read_file</code> 读它、照着做，而不是 <code>execute</code> 它。</dd>
+  </div>
+
+  <div class="term">
+    <dt>计划 <span class="en">Plan / write_todos</span></dt>
+    <dd>智能体的待办清单。模型调用 <code>write_todos</code> 拆解任务，每个 <code>PlanStep</code> 有状态（pending/in_progress/completed/failed）。前端的「计划」面板就来自这里。</dd>
+    <span class="anchor">deepagent/plan_types.py:10</span>
+  </div>
+
+  <div class="term">
+    <dt>Runner</dt>
+    <dd>包在智能体外面的「驱动器 + 翻译官」。它构造输入消息、调用 <code>agent.astream(...)</code> 跑循环，并把 LangGraph 的原始事件翻译成前端能懂的 SSE 事件。</dd>
+    <span class="anchor">deepagent/runner.py · arun_science_task_stream() :384</span>
+  </div>
+
+  <div class="term">
+    <dt>SSE 流式 <span class="en">Server-Sent Events</span></dt>
+    <dd>后端把智能体的中间过程（thinking / tool_call / tool_result / plan_update / done）一条条实时推给浏览器的机制。这就是你在界面上「看到智能体一步步思考」的来源。</dd>
+    <span class="anchor">route/sessions.py:1791 EventSourceResponse</span>
+  </div>
+
+  <div class="term">
+    <dt>工厂 <span class="en">deep_agent() / agent_kwargs</span></dt>
+    <dd>装配智能体的「装配线」。<code>deep_agent()</code> 把 7 样零件(model / tools / middleware / system_prompt / backend / skills / memory)装进 <code>agent_kwargs</code> 字典,再交给 <code>create_deep_agent</code> 建图。它只装配,不跑循环。</dd>
+    <span class="anchor">deepagent/agent.py:388–486</span>
+  </div>
+
+  <div class="term">
+    <dt>系统提示词 / 行为宪法 <span class="en">System Prompt</span></dt>
+    <dd>定义智能体性格与纪律的一大段规则。同一个模型换一份提示词就是另一个产品。ScienceClaw 的硬规矩如:Write→Execute→Fix、Skill-first、SKILL.md 只读不执行。</dd>
+    <span class="anchor">_SYSTEM_PROMPT_TEMPLATE · agent.py:118</span>
+  </div>
+
+  <div class="term">
+    <dt>ToolUniverse 网关三工具 <span class="en">Gateway tools</span></dt>
+    <dd>1900+ 科学工具并不全部绑定给模型(会撑爆上下文),而是藏在 3 个网关后面:<code>tooluniverse_search</code> 找 → <code>tooluniverse_info</code> 看用法 → <code>tooluniverse_run</code> 执行。按需检索。</dd>
+    <span class="anchor">deepagent/tooluniverse_tools.py</span>
+  </div>
+
+  <div class="term">
+    <dt>记忆 <span class="en">Memory: AGENTS.md / CONTEXT.md</span></dt>
+    <dd>两层持久化:全局 <code>AGENTS.md</code>(跨所有会话的用户偏好/通用模式)+ 会话级 <code>CONTEXT.md</code>(当前任务上下文,会话删除即清理)。注入上限 4000 字符,超了截断。</dd>
+    <span class="anchor">deepagent/agent.py:413–459</span>
+  </div>
+
+  <div class="term">
+    <dt>无状态 <span class="en">Stateless (LLM)</span></dt>
+    <dd>大模型每次调用都互不相识、调用完即「失忆」。智能体的「记忆」是错觉 —— 真相是系统<b>每一轮都把完整 messages 账本重新喂给模型</b>。理解这一点是理解 State 的钥匙。</dd>
+  </div>
+
+  <div class="term">
+    <dt>tool_call_id <span class="en">取餐号</span></dt>
+    <dd>把一次工具<b>请求</b>(AIMessage 里的 tool_call)和它的<b>结果</b>(ToolMessage)咬合起来的编号,像奶茶店取餐号。模型可一次发多个调用,靠它对号入座、不拿错。</dd>
+  </div>
+
+  <div class="term">
+    <dt>历史重建 / 三重裁剪 <span class="en">_build_history_messages</span></dt>
+    <dd>把 MongoDB 里的 <code>session.events</code> 逆向翻译回 Human/AI/Tool 消息;因窗口有限,再做三重裁剪(单条截断 / 按轮次 / 按 token,从最旧丢起),并清理开头的「孤儿 ToolMessage」。</dd>
+    <span class="anchor">deepagent/runner.py:214–336</span>
+  </div>
+
+  <div class="term">
+    <dt>AST 解析(发现而不 import) <span class="en">AST discovery</span></dt>
+    <dd>后端用抽象语法树<b>静态读取</b> <code>Tools/</code> 里的 .py,抠出 @tool 的<b>名字+docstring+参数</b>,但绝不执行你的代码。只取每个文件的第一个 @tool → <b>一个文件一个工具</b>。docstring 是模型唯一能看到的说明书。</dd>
+    <span class="anchor">Tools/__init__.py:128–171</span>
+  </div>
+
+  <div class="term">
+    <dt>代理工具 / 沙箱执行(方案 C) <span class="en">Proxy tool</span></dt>
+    <dd>自定义 @tool 的真正执行不在后端,而是<b>打包成命令经 REST 丢进沙箱容器</b>跑(<code>_proxy_run</code>)。理由:测试=生产(消依赖不一致)+ 安全(不在后端跑用户代码)。对照:ToolUniverse 3 网关在后端进程内直接跑。</dd>
+    <span class="anchor">Tools/__init__.py:199–242 · 「方案 C」见文件顶注</span>
+  </div>
+
+  <div class="term">
+    <dt>DirWatcher 热加载 <span class="en">Hot reload</span></dt>
+    <dd>给 <code>Tools/</code>(及 <code>Skills/</code>)拍快照(文件集 + max mtime)。没变→用缓存(零开销);变了→重新 AST 扫描。所以丢个新 .py 进去,<b>下一次会话</b>就生效,不必重启。</dd>
+    <span class="anchor">deepagent/dir_watcher.py:43 · Tools/__init__.py:266</span>
+  </div>
+
+  <div class="term">
+    <dt>两种 stream_mode <span class="en">messages / updates</span></dt>
+    <dd><code>agent.astream(stream_mode=["messages","updates"])</code> 同时订阅两路:<b>messages</b>=逐 token 的 AI 输出(→ <code>thinking</code>);<b>updates</b>=一个节点跑完的完整输出(带 tool_calls 的 AIMessage → <code>tool_call</code>;ToolMessage → <code>tool_result</code>)。「比赛的两路直播」。</dd>
+    <span class="anchor">deepagent/runner.py:516, 550–665</span>
+  </div>
+
+  <div class="term">
+    <dt>中间件出件盘 + 轮询 <span class="en">sse_events / drain_events</span></dt>
+    <dd>中间件在图深处够不到对外的生成器,只能把事件丢进线程安全队列 <code>sse_events</code>;runner 每转一圈调 <code>drain_events()</code> 收走。<code>tool_start/complete</code> 先存进 <code>_mw_cache</code>(耗时/图标),发 <code>tool_result</code> 时再用 <b>tool_call_id 取餐号</b>对账合并。</dd>
+    <span class="anchor">sse_middleware.py:185–203,352–362 · runner.py:528–547,653</span>
+  </div>
+
+  <div class="term">
+    <dt>技能目录(按需加载) <span class="en">Skill catalog</span></dt>
+    <dd>DeepAgents 只把每个 SKILL.md 的前言(<code>name</code> + <code>description</code>)汇成一行一条的目录注入提示词;命中才 <code>read_file</code> 完整正文。与 ToolUniverse 网关同一个省上下文套路。<b>description = 触发器,正文 = 工作流</b>(类比 docstring 之于工具)。</dd>
+  </div>
+
+  <div class="term">
+    <dt>技能屏蔽(后端层) <span class="en">FilteredFilesystemBackend</span></dt>
+    <dd>用户停用技能时,在<b>文件后端</b>每个操作(ls/read/write/glob/grep)前查黑名单(顶层目录名),命中就假装「不存在」→ 对智能体彻底不可见。防御做在智能体真正会穿过的那一层,而非 UI。黑名单来自 MongoDB。</dd>
+    <span class="anchor">deepagent/filtered_backend.py · get_blocked_skills</span>
+  </div>
+
+  <div class="term">
+    <dt>沙箱边界 <span class="en">Sandbox / FullSandboxBackend</span></dt>
+    <dd>沙箱是个<b>独立 Docker 容器</b>(开源 AIO Sandbox),真正跑 shell/Python/工具。后端的 <code>FullSandboxBackend</code> 只是个 <b>HTTP 客户端</b> —— 每个 <code>read/write/edit/ls/grep/execute</code> 都翻译成对沙箱 REST(<code>/v1/file/* · /v1/shell/*</code>)的一次调用。「点菜窗口,不能进后厨」。隔离=把不可信代码的爆炸半径关进容器。</dd>
+    <span class="anchor">deepagent/full_sandbox_backend.py:89</span>
+  </div>
+
+  <div class="term">
+    <dt>共享工作区 <span class="en">Shared workspace volume</span></dt>
+    <dd><code>./workspace</code> 同时挂进 backend、sandbox(都在 <code>/home/scienceclaw</code>)和宿主机 → 数据「留在本地」。但后端仍走 REST 操作文件(统一接口/一致视图)。每会话独立子目录 <code>/home/scienceclaw/{session_id}</code>;<code>Tools/</code> 挂进沙箱为只读。</dd>
+  </div>
+
+  <div class="term">
+    <dt>tool_runner.py(沙箱内执行器) <span class="en">/app/_tool_runner.py</span></dt>
+    <dd>沙箱里接「代理工具」订单的脚本:<code>importlib</code> 动态加载你的 @tool .py → 调 <code>.invoke(args)</code> → 结果包在 <code>&gt;&gt;&gt;TOOL_RESULT_JSON&gt;&gt;&gt;</code> 标记间打印 → 后端从 stdout 解析。闭合第 4 课「代理进沙箱」的环。</dd>
+    <span class="anchor">ScienceClaw/sandbox/tool_runner.py:49–70</span>
+  </div>
+
+  <div class="term">
+    <dt>fetch-event-source(前端收 SSE) <span class="en">@microsoft/fetch-event-source</span></dt>
+    <dd>前端接 SSE 不用原生 <code>EventSource</code>(只能 GET、不能带头/体),而用此库:支持 <b>POST + Bearer token + body</b>,外加 401 自动刷 token、后台标签不断流、AbortController 取消。<code>onmessage</code> 把每条事件 JSON.parse 后交给分发。</dd>
+    <span class="anchor">frontend/src/api/client.ts:284–394</span>
+  </div>
+
+  <div class="term">
+    <dt>响应式(前端命门) <span class="en">Reactivity</span></dt>
+    <dd>前端收到事件后<b>从不手动操作 DOM</b>,只改 <code>reactive()</code> 状态(<code>messages.push</code>/<code>+=</code>),Vue 自动重画所有依赖处。「UI 是数据的投影 —— 改真身,倒影自动跟」。「逐字思考」=每来一个 thinking 就往数组塞字。无 Pinia/Vuex,纯 Composition API 局部状态。</dd>
+    <span class="anchor">frontend/src/pages/ChatPage.vue:296,689,816</span>
+  </div>
+
+  <div class="term">
+    <dt>前端事件契约 <span class="en">AgentSSEEvent</span></dt>
+    <dd>前端认的事件名:<code>thinking · tool · step · plan · message · message_chunk · done · error · title</code>。路由层 <code>_map_science_stream_to_agent_event</code> 把 runner 内部名(tool_call/tool_result/plan_update)<b>映射</b>成这份契约(两个工具事件合成一个带 <code>status</code> 的 <code>tool</code>,携 duration_ms + tool_meta)。</dd>
+    <span class="anchor">frontend/src/types/event.ts:3–32</span>
+  </div>
+
+</dl>
+
+<div class="nav">
+  返回课程 · <a href="../lessons/0001-the-agentic-loop.html">第 1 课：智能体循环</a><br>
+  有不懂的术语？直接问我（你的老师），我可以展开任何一条。
+</div>
+</div>
+</body>
+</html>

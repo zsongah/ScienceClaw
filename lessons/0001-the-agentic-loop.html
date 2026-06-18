@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 1 课 · 智能体循环：ScienceClaw 跳动的心脏</title>
+<style>
+  :root{
+    --ink:#1a1a1a; --muted:#6b6b6b; --rule:#e3ddd0; --bg:#fffef9;
+    --accent:#7a1f1f; --code-bg:#f4f1e8; --link:#7a1f1f; --ok:#1f6b3a; --no:#9a2020;
+  }
+  *{box-sizing:border-box}
+  html{font-size:17px}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Iowan Old Style","Palatino Linotype","Palatino",Georgia,"Songti SC","STSong",serif;
+    line-height:1.62; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:720px; margin:0 auto; padding:3.5rem 1.6rem 6rem}
+  .kicker{font-size:.72rem; letter-spacing:.22em; text-transform:uppercase; color:var(--accent); font-family:ui-sans-serif,system-ui,sans-serif; margin:0 0 .6rem}
+  h1{font-size:2.1rem; line-height:1.18; margin:0 0 .4rem; font-weight:600; letter-spacing:-.015em}
+  .deck{color:var(--muted); font-size:1.05rem; margin:0 0 2rem; font-style:italic}
+  h2{font-size:1.28rem; margin:2.6rem 0 .7rem; font-weight:600; letter-spacing:-.01em}
+  h2 .n{color:var(--accent); font-family:ui-sans-serif,system-ui,sans-serif; font-size:.8rem; vertical-align:.25em; margin-right:.45rem}
+  p{margin:.75rem 0}
+  b{font-weight:600}
+  code{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace; font-size:.82em; background:var(--code-bg); padding:.08em .35em; border-radius:3px}
+  a{color:var(--link); text-decoration:none; border-bottom:1px solid rgba(122,31,31,.3)}
+  a:hover{border-bottom-color:var(--link)}
+  .lead{font-size:1.06rem}
+
+  /* loop diagram */
+  .loop{margin:1.6rem 0; padding:1.4rem 1rem; background:#fff; border:1px solid var(--rule); border-radius:8px; text-align:center; font-family:ui-sans-serif,system-ui,sans-serif}
+  .loop .row{display:flex; align-items:center; justify-content:center; gap:.5rem; flex-wrap:wrap; font-size:.92rem}
+  .node{display:inline-block; padding:.45rem .8rem; border-radius:6px; font-weight:600}
+  .node.model{background:#efe6e6; color:#7a1f1f; border:1px solid #d9c2c2}
+  .node.tool{background:#e7efe9; color:#1f6b3a; border:1px solid #c2d9c9}
+  .arrow{color:var(--muted); font-size:1.1rem}
+  .loopback{margin-top:.5rem; font-size:.8rem; color:var(--muted)}
+  .stop{margin-top:.7rem; font-size:.82rem; color:var(--accent)}
+
+  /* code anchors */
+  pre{background:#f7f4ec; border:1px solid var(--rule); border-left:3px solid var(--accent); border-radius:6px; padding:.9rem 1rem; overflow-x:auto; font-size:.8rem; line-height:1.5; font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace; margin:1rem 0 .3rem}
+  pre .cm{color:#9a8f7a}
+  .filetag{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.74rem; color:var(--muted); margin:0 0 1.2rem; padding-left:.2rem}
+
+  /* nesting map */
+  .map{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.86rem; background:#fff; border:1px solid var(--rule); border-radius:8px; padding:1rem 1.2rem; margin:1.2rem 0}
+  .map .lvl{padding:.35rem 0; border-bottom:1px dashed var(--rule)}
+  .map .lvl:last-child{border-bottom:none}
+  .map .tag{display:inline-block; min-width:5.5rem; color:var(--accent); font-weight:600}
+  .map .desc{color:#333}
+  .map .file{color:var(--muted); font-size:.78rem}
+
+  /* callout */
+  .callout{background:#f4f1e8; border-radius:8px; padding:1rem 1.2rem; margin:1.6rem 0; font-size:.95rem}
+  .callout .t{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); margin:0 0 .35rem}
+
+  /* quiz */
+  .quiz{margin:1.1rem 0 0; border:1px solid var(--rule); border-radius:8px; padding:1.1rem 1.2rem; background:#fff}
+  .quiz .q{font-weight:600; margin:0 0 .7rem}
+  .opt{display:block; width:100%; text-align:left; font:inherit; font-size:.95rem; background:#fbf9f3; border:1px solid var(--rule); border-radius:6px; padding:.6rem .8rem; margin:.4rem 0; cursor:pointer; transition:.12s}
+  .opt:hover{background:#f4efe3}
+  .opt.correct{background:#e7efe9; border-color:var(--ok); color:var(--ok)}
+  .opt.wrong{background:#f6e7e7; border-color:var(--no); color:var(--no)}
+  .fb{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.86rem; margin-top:.6rem; min-height:1.2em; color:var(--muted)}
+
+  footer{margin-top:3rem; padding-top:1.3rem; border-top:1px solid var(--rule); font-family:ui-sans-serif,system-ui,sans-serif; font-size:.86rem; color:var(--muted)}
+  footer a{color:var(--link)}
+  .src{background:#fff; border:1px solid var(--rule); border-radius:8px; padding:.9rem 1.1rem; margin:1.6rem 0; font-family:ui-sans-serif,system-ui,sans-serif; font-size:.9rem}
+  .ask{background:#efe6e6; border-radius:8px; padding:.9rem 1.1rem; margin:1.6rem 0; font-size:.95rem}
+  @media print{body{background:#fff} .opt{cursor:default} a{border:none;color:var(--ink)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <p class="kicker">ScienceClaw · 后端智能体引擎 · 第 1 课</p>
+  <h1>智能体循环</h1>
+  <p class="deck">ScienceClaw 跳动的心脏 —— 整个后端引擎，本质上就是一个会自我重复的循环。</p>
+
+  <p class="lead">如果你只能从这个项目里记住<b>一件事</b>，就记住这个循环。读懂它，<code>deepagent/</code> 里那一堆文件就从「天书」变成了「围绕这个循环的配套设施」。</p>
+
+  <h2><span class="n">1</span>核心思想：一个会重复的循环</h2>
+  <p>普通的 LLM 调用是「问一句，答一句」就结束。<b>智能体（Agent）</b>不一样 —— 它会一直转圈，直到把任务做完：</p>
+
+  <div class="loop">
+    <div class="row">
+      <span class="node model">模型 思考</span>
+      <span class="arrow">→</span>
+      <span class="node model">「我要调用工具 X」</span>
+      <span class="arrow">→</span>
+      <span class="node tool">系统执行工具 X</span>
+      <span class="arrow">→</span>
+      <span class="node tool">把结果塞回去</span>
+    </div>
+    <div class="loopback">↑　　　　　　　　　　　　结果回到模型，再想下一步　　　　　　　　　　　　↺</div>
+    <div class="stop">⏹ 当模型这一轮<b>不再要求调用任何工具</b>时 → 循环结束，输出最终答案</div>
+  </div>
+
+  <p>就这么简单。「联网搜索 → 读网页 → 写代码 → 跑代码 → 生成报告」这种复杂任务，不是某个函数一口气做完的，而是这个循环转了十几圈、每圈调一个工具，<b>一步步攒出来的</b>。你在界面上看到智能体「一步步思考」，看到的就是这个循环的每一圈。</p>
+
+  <h2><span class="n">2</span>为什么叫「图」（LangGraph）</h2>
+  <p>这个循环在底层是用 <a href="https://docs.langchain.com/oss/python/langgraph/overview">LangGraph</a> 画成一张<b>图</b>来实现的：</p>
+  <p>· <b>节点（Node）</b> = 一步计算。这里关键有两个：「调模型」节点 和 「执行工具」节点。<br>
+     · <b>边（Edge）</b> = 流向。「模型」节点 → 「工具」节点 → <b>绕回</b>「模型」节点。</p>
+  <p>注意那个「绕回」—— 它让这张图<b>有环（cyclical）</b>。普通程序的流程图是从上到下走到底，而智能体的图能转圈。<b>这个环，就是循环能转起来的根本原因。</b></p>
+
+  <h2><span class="n">3</span>在 ScienceClaw 里，循环住在哪？</h2>
+  <p>整个引擎里，只有<b>两行代码</b>是这个循环真正的关键。找到它们，你就抓住了引擎的命脉。</p>
+
+  <p><b>① 建图</b> —— 用 DeepAgents 一次性把整张图（节点、边、工具绑定、中间件）搭好：</p>
+  <pre><span class="cm"># 把模型、工具、中间件、文件后端…全部组装成一张可运行的图</span>
+agent = create_deep_agent(**agent_kwargs)</pre>
+  <p class="filetag">deepagent/agent.py:486　（在 <code>deep_agent()</code> 工厂函数里，agent.py:315）</p>
+
+  <p><b>② 转圈</b> —— 把用户消息喂进去，让图开始一圈圈地跑，并实时吐出每一步：</p>
+  <pre>async for stream_event in agent.astream(
+    input_messages, stream_mode=["messages", "updates"],
+    config=astream_config,
+):
+    <span class="cm"># 每一次迭代 = 循环转的一圈 = 推给前端的一批事件</span></pre>
+  <p class="filetag">deepagent/runner.py:515　（在 <code>arun_science_task_stream()</code> 里，runner.py:384）</p>
+
+  <div class="callout">
+    <p class="t">关键区分</p>
+    <p style="margin:0"><code>create_deep_agent</code> 只是<b>把图建好</b>（一次性，静态）。真正让循环<b>转起来</b>的是 <code>agent.astream(...)</code>。建图 ≠ 跑图 —— 这是新手最容易混的一点。</p>
+  </div>
+
+  <h2><span class="n">4</span>你现在站在哪：四层嵌套</h2>
+  <p>这个循环并不是裸露在最外面的。一条用户消息要穿过四层才能抵达它。把这张图记在心里，后面每节课你都知道自己在讲哪一层：</p>
+
+  <div class="map">
+    <div class="lvl"><span class="tag">① 路由</span><span class="desc">FastAPI 收到 HTTP 请求，开个后台任务，建立 SSE 流</span><br><span class="file">route/sessions.py · chat_with_session() :1686</span></div>
+    <div class="lvl"><span class="tag">② Runner</span><span class="desc">构造输入消息，驱动循环，把原始事件翻译成前端事件</span><br><span class="file">deepagent/runner.py · arun_science_task_stream() :384</span></div>
+    <div class="lvl"><span class="tag">③ Agent</span><span class="desc">工厂函数装配模型 + 工具 + 后端 + 中间件，建出图</span><br><span class="file">deepagent/agent.py · deep_agent() :315</span></div>
+    <div class="lvl"><span class="tag">④ 循环</span><span class="desc">模型 → 工具 → 模型，转到没有工具可调为止 ← <b>就是这一课</b></span><br><span class="file">agent.astream(...) :515</span></div>
+  </div>
+
+  <h2><span class="n">5</span>回忆练习（合上笔记，凭记忆答）</h2>
+  <p style="font-size:.92rem;color:var(--muted)">不要往回翻 —— 努力回忆本身就是记得牢的关键。</p>
+
+  <div class="quiz" id="quiz">
+    <div data-q>
+      <p class="q">Q1. 智能体循环什么时候<b>停下来</b>？</p>
+      <button class="opt" data-ok="0">当任务运行时间超过了上限阈值</button>
+      <button class="opt" data-ok="1">当模型这一轮不再要求调用工具</button>
+      <button class="opt" data-ok="0">当模型连续两次给出相同的回答</button>
+      <div class="fb" data-fb></div>
+    </div>
+    <hr style="border:none;border-top:1px dashed var(--rule);margin:1.1rem 0">
+    <div data-q>
+      <p class="q">Q2. 下面哪一行代码<b>真正让循环转起来</b>？</p>
+      <button class="opt" data-ok="0"><code>create_deep_agent(**agent_kwargs)</code> 建好</button>
+      <button class="opt" data-ok="1"><code>agent.astream(input_messages, ...)</code> 迭代</button>
+      <button class="opt" data-ok="0"><code>get_llm_model(model_config, ...)</code> 取得</button>
+      <div class="fb" data-fb></div>
+    </div>
+    <hr style="border:none;border-top:1px dashed var(--rule);margin:1.1rem 0">
+    <div data-q>
+      <p class="q">Q3. 为什么这张「图」能转圈，而普通流程图不能？</p>
+      <button class="opt" data-ok="0">因为它的节点数量明显多于普通流程</button>
+      <button class="opt" data-ok="1">因为它有一条绕回模型节点的环边</button>
+      <button class="opt" data-ok="0">因为它把所有工具都并行地执行起来</button>
+      <div class="fb" data-fb></div>
+    </div>
+  </div>
+
+  <div class="src">
+    📖 <b>本课首选一手资料</b>：<a href="https://docs.langchain.com/oss/python/langgraph/overview">LangGraph Overview（LangChain 官方）</a><br>
+    花 10 分钟读「State / Node / Edge / cyclical graph」那几段。读完再回看上面 ② 那行 <code>astream</code>，会豁然开朗。
+  </div>
+
+  <div class="ask">
+    💬 <b>我是你的老师 —— 卡住就问。</b> 比如：「<code>stream_mode=["messages","updates"]</code> 这两个模式分别是什么？」「<code>input_messages</code> 里到底装了什么？」「中间件是怎么插进这个循环的？」任何一个细节我都可以就着真实代码展开。
+  </div>
+
+  <footer>
+    <b>下一课预告</b>：第 2 课 —— 拆开第 ③ 层，看 <code>deep_agent()</code> 工厂到底往图里装了哪些零件（模型 / 四层工具 / 文件后端 / 中间件）。<br><br>
+    参考 · <a href="../reference/glossary.html">术语表 Glossary</a>　|　任务 · <a href="../MISSION.md">MISSION.md</a>
+  </footer>
+
+</div>
+
+<script>
+  document.querySelectorAll('#quiz [data-q]').forEach(function(block){
+    var fb = block.querySelector('[data-fb]');
+    var done = false;
+    block.querySelectorAll('.opt').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        if(done) return;
+        done = true;
+        var ok = btn.getAttribute('data-ok') === '1';
+        if(ok){ btn.classList.add('correct'); fb.textContent = '✓ 正确。'; fb.style.color = '#1f6b3a'; }
+        else{
+          btn.classList.add('wrong'); fb.textContent = '✗ 再想想——回到正文「核心思想」那一段。'; fb.style.color = '#9a2020';
+          block.querySelector('.opt[data-ok="1"]').classList.add('correct');
+        }
+      });
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 2 课 · 拆开 deep_agent() 工厂</title>
+<style>
+  :root{
+    --ink:#1a1a1a; --muted:#6b6b6b; --rule:#e3ddd0; --bg:#fffef9;
+    --accent:#7a1f1f; --code-bg:#f4f1e8; --link:#7a1f1f; --ok:#1f6b3a; --no:#9a2020;
+    --intu:#1d4e6b; --intu-bg:#eef4f8;
+  }
+  *{box-sizing:border-box}
+  html{font-size:17px}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Iowan Old Style","Palatino Linotype","Palatino",Georgia,"Songti SC","STSong",serif;
+    line-height:1.68; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:740px; margin:0 auto; padding:3.5rem 1.6rem 6rem}
+  .kicker{font-size:.72rem; letter-spacing:.22em; text-transform:uppercase; color:var(--accent); font-family:ui-sans-serif,system-ui,sans-serif; margin:0 0 .6rem}
+  h1{font-size:2.1rem; line-height:1.18; margin:0 0 .4rem; font-weight:600; letter-spacing:-.015em}
+  .deck{color:var(--muted); font-size:1.05rem; margin:0 0 1.6rem; font-style:italic}
+  .meta{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.76rem; color:var(--muted); margin:0 0 2rem; padding-bottom:1.2rem; border-bottom:1px solid var(--rule)}
+  h2{font-size:1.34rem; margin:2.8rem 0 .7rem; font-weight:600; letter-spacing:-.01em; padding-top:.4rem}
+  h2 .n{color:var(--accent); font-family:ui-sans-serif,system-ui,sans-serif; font-size:.8rem; vertical-align:.25em; margin-right:.45rem}
+  h3{font-size:1.04rem; margin:1.6rem 0 .4rem; font-weight:600; color:#333}
+  p{margin:.8rem 0}
+  b{font-weight:600}
+  code{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace; font-size:.82em; background:var(--code-bg); padding:.08em .35em; border-radius:3px}
+  a{color:var(--link); text-decoration:none; border-bottom:1px solid rgba(122,31,31,.3)}
+  a:hover{border-bottom-color:var(--link)}
+  .lead{font-size:1.07rem}
+  .recall{background:#efe6e6; border-radius:8px; padding:.7rem 1rem; margin:1.4rem 0; font-size:.9rem; font-family:ui-sans-serif,system-ui,sans-serif}
+
+  /* intuition box — the signature of this rebuilt format */
+  .intu{background:var(--intu-bg); border:1px solid #cfe0ea; border-left:4px solid var(--intu); border-radius:8px; padding:1.05rem 1.25rem; margin:1.5rem 0}
+  .intu .lbl{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--intu); font-weight:700; margin:0 0 .5rem; display:flex; align-items:center; gap:.4rem}
+  .intu p{margin:.55rem 0}
+  .intu p:first-of-type{margin-top:0}
+
+  pre{background:#f7f4ec; border:1px solid var(--rule); border-left:3px solid var(--accent); border-radius:6px; padding:.9rem 1rem; overflow-x:auto; font-size:.8rem; line-height:1.55; font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace; margin:1rem 0 .3rem}
+  pre .cm{color:#9a8f7a}
+  pre .k{color:#7a1f1f}
+  .filetag{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.74rem; color:var(--muted); margin:0 0 1.2rem; padding-left:.2rem}
+
+  table.parts{width:100%; border-collapse:collapse; margin:1.2rem 0; font-size:.9rem}
+  table.parts th{text-align:left; font-family:ui-sans-serif,system-ui,sans-serif; font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); border-bottom:2px solid var(--ink); padding:.5rem .55rem}
+  table.parts td{border-bottom:1px solid var(--rule); padding:.7rem .55rem; vertical-align:top}
+  table.parts .slot{font-family:"SF Mono",ui-monospace,monospace; font-weight:600; color:#7a1f1f; white-space:nowrap}
+  table.parts .role{font-style:italic; color:var(--intu)}
+  table.parts .src{color:var(--muted); font-size:.76rem; font-family:ui-sans-serif,system-ui,sans-serif; display:block; margin-top:.25rem}
+
+  .insight{background:#fff; border:1px solid var(--rule); border-radius:8px; padding:1rem 1.2rem; margin:1.4rem 0}
+  .insight .lbl{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); margin:0 0 .5rem}
+  .wire{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.84rem; margin:.55rem 0}
+  .wire .b{display:inline-block; min-width:8.5rem; font-weight:600}
+  .wire .via{color:var(--ok); font-weight:600}
+  .wire .via2{color:#7a1f1f; font-weight:600}
+
+  /* worked trace */
+  .trace{counter-reset:step; margin:1.2rem 0; padding:0; list-style:none; font-family:ui-sans-serif,system-ui,sans-serif; font-size:.9rem}
+  .trace li{position:relative; padding:.55rem 0 .55rem 2.4rem; border-bottom:1px dashed var(--rule)}
+  .trace li:last-child{border-bottom:none}
+  .trace li::before{counter-increment:step; content:counter(step); position:absolute; left:0; top:.5rem; width:1.6rem; height:1.6rem; background:var(--accent); color:#fff; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:.78rem; font-weight:700}
+  .trace .part{color:#7a1f1f; font-weight:600}
+
+  .callout{background:#f4f1e8; border-radius:8px; padding:1rem 1.2rem; margin:1.6rem 0; font-size:.95rem}
+  .callout .t{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); margin:0 0 .35rem}
+
+  .myth{border:1px solid var(--rule); border-radius:8px; padding:.3rem 1.2rem; margin:1.2rem 0; background:#fff}
+  .myth .row{padding:.8rem 0; border-bottom:1px solid var(--rule)}
+  .myth .row:last-child{border-bottom:none}
+  .myth .x{color:var(--no); font-weight:600; font-family:ui-sans-serif,system-ui,sans-serif; font-size:.88rem}
+  .myth .ok{color:var(--ok); font-weight:600; font-family:ui-sans-serif,system-ui,sans-serif; font-size:.88rem; margin-top:.2rem}
+
+  .quiz{margin:1.1rem 0 0; border:1px solid var(--rule); border-radius:8px; padding:1.1rem 1.2rem; background:#fff}
+  .quiz .q{font-weight:600; margin:0 0 .7rem}
+  .opt{display:block; width:100%; text-align:left; font:inherit; font-size:.95rem; background:#fbf9f3; border:1px solid var(--rule); border-radius:6px; padding:.6rem .8rem; margin:.4rem 0; cursor:pointer; transition:.12s}
+  .opt:hover{background:#f4efe3}
+  .opt.correct{background:#e7efe9; border-color:var(--ok); color:var(--ok)}
+  .opt.wrong{background:#f6e7e7; border-color:var(--no); color:var(--no)}
+  .fb{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.86rem; margin-top:.6rem; min-height:1.2em; color:var(--muted)}
+
+  footer{margin-top:3rem; padding-top:1.3rem; border-top:1px solid var(--rule); font-family:ui-sans-serif,system-ui,sans-serif; font-size:.86rem; color:var(--muted)}
+  footer a{color:var(--link)}
+  .src-box{background:#fff; border:1px solid var(--rule); border-radius:8px; padding:.9rem 1.1rem; margin:1.6rem 0; font-family:ui-sans-serif,system-ui,sans-serif; font-size:.9rem}
+  .ask{background:#efe6e6; border-radius:8px; padding:.9rem 1.1rem; margin:1.6rem 0; font-size:.95rem}
+  @media print{body{background:#fff} .opt{cursor:default} a{border:none;color:var(--ink)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <p class="kicker">ScienceClaw · 后端智能体引擎 · 第 2 课</p>
+  <h1>拆开 <code style="font-size:.8em">deep_agent()</code> 工厂</h1>
+  <p class="deck">同一个大模型,凭什么变成「ScienceClaw 这个产品」?答案全在这个工厂里。</p>
+  <p class="meta">阅读约 12 分钟 · 含 1 个核心直觉 · 1 个真实请求追踪 · 3 个误区 · 回忆练习</p>
+
+  <div class="recall">
+    🔁 <b>先回忆上一课</b>(别往回翻,先在脑子里答):引擎的命脉是哪两行?<br>
+    ……<code>create_deep_agent(**agent_kwargs)</code> <b>建图</b>　+　<code>agent.astream(...)</code> <b>转圈</b>。<br>
+    这一课只放大第一行 —— 那个 <code>agent_kwargs</code> 到底装了什么、为什么这么装。
+  </div>
+
+  <h2><span class="n">0</span>先建立直觉:为什么需要一个「工厂」?</h2>
+  <p class="lead">你脑子里可能有个疑问:不就是调个大模型吗,直接 <code>model.invoke("你好")</code> 不就行了,要什么工厂?</p>
+  <p>关键在于:<b>裸的大模型只会聊天,不会「做事」。</b>它不能读你的文件、不能跑代码、不能联网、记不住上一次会话、也不知道自己该遵守什么规矩。要把一个「会聊天的大脑」变成「能干活的员工」,你得给它配齐一整套东西。<code>deep_agent()</code> 干的就是这件事。</p>
+
+  <div class="intu">
+    <p class="lbl">🧠 核心直觉 · 「入职一名新员工」</p>
+    <p>把 <code>deep_agent()</code> 想象成公司的 <b>HR 入职流程</b>。一个新人(大模型)报到那天,你不会让他空手上岗,而是给他配齐七样东西:</p>
+    <p>① 一颗<b>大脑</b>(他本人的智力 = LLM)　② 一份<b>岗位说明书</b>(系统提示词:你是谁、要遵守什么纪律)　③ 一串<b>门禁卡和工具</b>(能调用的 tools)　④ 一间<b>资料室</b>(技能手册库 skills)　⑤ 一本<b>交接笔记</b>(记忆:之前发生过什么)　⑥ 一个<b>文件柜+实验室</b>(backend:存取文件、跑代码的地方)　⑦ 一位<b>盯梢的主管</b>(中间件:在他每次动手前后盯着、记录、必要时插手)。</p>
+    <p>配齐这七样,新人才能真正上岗。<b>记住这个类比 —— 下面 7 个字段,每一个都对应入职清单上的一项。</b></p>
+  </div>
+
+  <h2><span class="n">1</span>工厂的骨架:填一个字典,然后建图</h2>
+  <p>抛开细节,<code>deep_agent()</code> 这个几百行的函数,骨架其实只有两步:<b>先把 7 样零件塞进一个字典,再一次性交给 <code>create_deep_agent</code> 拼成图。</b></p>
+
+  <pre><span class="cm"># deep_agent() 的本质（教学简化版，字段名与真实代码一致）</span>
+agent_kwargs = {
+    <span class="k">"model"</span>:         model,            <span class="cm"># ① 大脑</span>
+    <span class="k">"system_prompt"</span>: system_prompt,   <span class="cm"># ② 岗位说明书</span>
+    <span class="k">"tools"</span>:         tools,            <span class="cm"># ③ 门禁卡 + 工具</span>
+    <span class="k">"skills"</span>:        skills_sources,   <span class="cm"># ④ 资料室</span>
+    <span class="k">"memory"</span>:        mem_files,        <span class="cm"># ⑤ 交接笔记</span>
+    <span class="k">"backend"</span>:       backend,          <span class="cm"># ⑥ 文件柜 + 实验室</span>
+    <span class="k">"middleware"</span>:    [offload, sse],   <span class="cm"># ⑦ 盯梢的主管</span>
+}
+agent = create_deep_agent(**agent_kwargs)   <span class="cm"># ← 入职完成，正式上岗</span></pre>
+  <p class="filetag">deepagent/agent.py:388–486（真实代码把这些 key 分散在几十行里逐个赋值，逻辑等价）</p>
+
+  <p>这就是为什么上一课说「建图 ≠ 跑图」:<code>deep_agent()</code> 从头到尾<b>只在装配</b>,它办完入职手续就把人(agent)交出去了,一圈循环都没跑。真正让员工开始干活的,是下一层 Runner 里的 <code>agent.astream(...)</code>。</p>
+
+  <h2><span class="n">2</span>七样零件,逐个看清</h2>
+  <p>下表每一行:左边是字段,中间是<b>「相当于入职清单的哪一项」</b>(直觉),右边是它在代码里<b>从哪来</b>。</p>
+
+  <table class="parts">
+    <thead><tr><th style="width:6rem">字段</th><th>角色(直觉) · 机制(代码)</th></tr></thead>
+    <tbody>
+      <tr><td class="slot">model</td><td><span class="role">新人的大脑</span> —— 决定他聪不聪明。<code>get_llm_model(model_config)</code> 按用户在界面上选的模型(GLM/Qwen/Kimi…)取得对应的 LLM 实例。换模型 = 换大脑,别的零件都不用动。<span class="src">agent.py:335 · engine.py</span></td></tr>
+      <tr><td class="slot">system_prompt</td><td><span class="role">岗位说明书 + 员工手册</span> —— 定义他的身份和纪律。一大段规则文本(详见第 4 节)。<span class="src">agent.py:395 · 模板 :118</span></td></tr>
+      <tr><td class="slot">tools</td><td><span class="role">门禁卡和工具箱</span> —— 他能对外部世界做的动作。<code>_collect_tools()</code> 把<b>静态工具</b>(搜索/爬取/ToolUniverse 网关…)和<b>你自定义的 @tool</b> 合并、去重、剔掉被屏蔽的。<span class="src">agent.py:347 · _STATIC_TOOLS :237</span></td></tr>
+      <tr><td class="slot">skills</td><td><span class="role">资料室的位置</span> —— 不是手册本身,而是「手册放哪个书架」。两个路由:<code>/builtin-skills/</code>(内置)、<code>/skills/</code>(用户的)。需要时他自己去 <code>read_file</code> 翻。<span class="src">agent.py:403–410</span></td></tr>
+      <tr><td class="slot">memory</td><td><span class="role">交接笔记</span> —— 跨会话的「他记得的事」。全局 <code>AGENTS.md</code>(你的长期偏好)+ 会话级 <code>CONTEXT.md</code>(本次任务上下文)。注入有 4000 字上限,超了截断。<span class="src">agent.py:413–459</span></td></tr>
+      <tr><td class="slot">backend</td><td><span class="role">文件柜 + 实验室</span> —— 他读写文件、跑代码的<b>物理场所</b>。<code>_build_backend()</code> 返回一个 <code>CompositeBackend</code>(详见第 3 节)。<span class="src">agent.py:372 · _build_backend :82</span></td></tr>
+      <tr><td class="slot">middleware</td><td><span class="role">盯梢的主管</span> —— 在他每次用工具<b>前后</b>插手:<code>offload</code> 把超大结果转存成文件(免得撑爆上下文)、<code>sse</code> 把每个动作变成事件推给前端。另外 <code>create_deep_agent</code> 还会<b>偷偷再派一个主管</b> <code>SummarizationMiddleware</code>,在对话太长时帮他把旧内容压缩成摘要。<span class="src">agent.py:375,349,391 · 自动注入见 :387 注释</span></td></tr>
+    </tbody>
+  </table>
+
+  <h2><span class="n">3</span>核心 aha:「工具清单」≠「全部能力」</h2>
+  <p>这是新手在这套代码里最容易栽的坑,所以单独拎出来讲透。你大概会默认:<b>智能体的所有本事,都在那份 <code>tools</code> 列表里。</b> 错。README 宣传的「四层工具」,其实是用<b>三套完全不同的接线方式</b>接进来的:</p>
+
+  <div class="insight">
+    <p class="lbl">四层能力 · 三种接线</p>
+    <p class="wire"><span class="b">① 内置搜索/爬取</span> <code>web_search</code> / <code>web_crawl</code>　<span class="via2">→ 直接进 tools 列表</span></p>
+    <p class="wire"><span class="b">② ToolUniverse 1900+</span> 科学工具　<span class="via2">→ 只放 3 个网关进 tools</span>　<code>tooluniverse_search / info / run</code></p>
+    <p class="wire"><span class="b">③ 沙箱 文件/执行</span> <code>read_file·write_file·execute</code>　<span class="via">→ 走 backend,根本不在 tools 里!</span></p>
+    <p class="wire"><span class="b">④ 自定义 @tool</span> 你的 reactnet 工具　<span class="via2">→ reload_external_tools() 动态并入 tools</span></p>
+  </div>
+
+  <h3>为什么 ② 要用「网关」,而不是把 1900 个工具全塞进去?</h3>
+  <div class="intu">
+    <p class="lbl">🧠 直觉 · 「餐厅菜单 vs 服务员」</p>
+    <p>每绑一个工具给模型,就要在<b>每一次</b>请求里,把这个工具的名字、参数、说明,一字不漏地写进提示词喂给它。绑 1900 个工具,等于每次都先甩给模型一本 <b>1900 页的菜单</b> —— 上下文瞬间爆炸、token 烧光,而且工具一多,模型反而<b>挑花眼、选错工具</b>。</p>
+    <p>聪明的做法是配一个<b>服务员</b>:菜单收起来,模型饿了就问服务员「有没有查蛋白质结构的工具?」(<code>search</code>)→「这个怎么用?」(<code>info</code>)→「帮我下单」(<code>run</code>)。模型手里永远只有 3 个工具,却能<b>按需</b>触达全部 1900 个。<b>这就是「网关模式」,是工具一多就必然要做的设计。</b></p>
+  </div>
+
+  <h3>为什么 ③「读写文件、跑命令」不是工具,而是 backend?</h3>
+  <div class="intu">
+    <p class="lbl">🧠 直觉 · 「水电是基建,不是你买的家具」</p>
+    <p><code>web_search</code> 这类工具是「可选能力」—— 有的智能体要、有的不要。但<b>读写文件、执行代码</b>是<b>几乎每个智能体都离不开的地基</b>,而且它的「实现位置」会变:文件可能存在本地、存在远程沙箱、甚至存在云端。</p>
+    <p>把这种地基能力单独抽成 <code>backend</code> 参数,好处是:<b>你能随时把「文件存哪、代码在哪跑」整个换掉,而智能体本身一行都不用改</b> —— 就像你家重新装修换了水管,但墙上的插座位置没变。这是软件设计里的「关注点分离」。本项目默认把它接到一个<b>远程沙箱容器</b>(安全隔离,这正是 README 反复强调的「Security First」的底层来源)。</p>
+  </div>
+
+  <h3>backend 内部:一张「按地址前缀分拣」的路由表</h3>
+  <p>而 <code>_build_backend()</code> 返回的还不是单一后端,是个 <b>CompositeBackend</b> —— 像公司<b>收发室按收件地址分拣信件</b>:</p>
+  <pre>CompositeBackend(
+    default = sandbox,                              <span class="cm"># 普通路径 → 远程沙箱（可执行代码）</span>
+    routes = {
+      <span class="k">"/builtin-skills/"</span>: FilesystemBackend(...),        <span class="cm"># 内置技能 → 只读</span>
+      <span class="k">"/skills/"</span>:        FilteredFilesystemBackend(...),  <span class="cm"># 用户技能 → 可屏蔽</span>
+    },
+)</pre>
+  <p class="filetag">deepagent/agent.py:89–109</p>
+  <p>智能体说「读 <code>/builtin-skills/pdf/SKILL.md</code>」→ 命中前缀 → 走只读后端;说「写 <code>report.pdf</code>」→ 没命中任何前缀 → 落到 <code>default</code> 沙箱。同一个 <code>read_file</code> 动作,落到哪个真实存储,由这张表决定。</p>
+
+  <h2><span class="n">4</span>「岗位说明书」凭什么能改变行为?</h2>
+  <p><code>system_prompt</code> 是这套智能体<b>性格与纪律</b>的唯一来源。<b>同一个大脑(model)+ 不同说明书 = 不同产品。</b>这不是空话 —— 界面上那些「智能体行为」,几乎每一条都能在说明书里找到对应规矩:</p>
+
+  <table class="parts">
+    <thead><tr><th>说明书里的规矩(摘自模板)</th><th style="width:42%">你在界面上看到的行为</th></tr></thead>
+    <tbody>
+      <tr><td><code>Write → Execute → Fix loop</code>:写完任何脚本必须立刻 execute 验证,失败就修</td><td>智能体写完代码<b>总会自己跑一遍</b>,报错了自己改</td></tr>
+      <tr><td><code>Skill-first approach</code>:动手前先查 <code>/builtin-skills/</code> 和 <code>/skills/</code></td><td>开工前<b>先翻技能库</b>,而不是从零硬写</td></tr>
+      <tr><td><code>web_search</code> for any current info — NEVER answer from training data</td><td>问到时事/最新数据,它<b>一定先联网</b>,不凭记忆瞎答</td></tr>
+      <tr><td>SKILL.md 是说明书 —— 用 <code>read_file</code> 读,<b>绝不</b> execute 它</td><td>不会把手册当脚本误跑</td></tr>
+    </tbody>
+  </table>
+  <p class="filetag">deepagent/agent.py:125–133 · _SYSTEM_PROMPT_TEMPLATE</p>
+  <div class="intu">
+    <p class="lbl">🧠 直觉 · 为什么「写提示词」是这类产品的核心工作</p>
+    <p>大模型本身是个通用的、没立场的大脑。让它表现得像「严谨的科研助手」而不是「话痨聊天机器人」,靠的不是改模型,而是这份说明书。<b>所以在智能体产品里,system_prompt 往往是被反复打磨、价值最高的资产之一</b> —— 它就是产品的「灵魂」。你想调智能体的脾气,90% 的时候是在改这里,而不是改代码逻辑。</p>
+  </div>
+
+  <h2><span class="n">5</span>串起来:一条真实请求里,七样零件怎么被点亮</h2>
+  <p>光看零件清单还是抽象。假设你对 ScienceClaw 说:<b>「帮我画一张 2000 年以来美国 GDP 的折线图」</b>。看这七样东西怎么依次登场(这也预演了下一课的「循环」):</p>
+  <ol class="trace">
+    <li><span class="part">② 说明书</span> + <span class="part">⑤ 记忆</span> 先垫底:模型一上来就带着「我是严谨助手、要先 web_search、要 write→execute」的纪律,以及你过往偏好(比如「图表用中文标注」)。</li>
+    <li><span class="part">① 大脑</span> 思考后决定:先联网查数据 → 调 <span class="part">③ 工具</span> 里的 <code>web_search</code>。</li>
+    <li>搜回来一大坨原始网页文本 → <span class="part">⑦ 主管</span> 里的 <code>offload</code> 嫌它太大,悄悄转存成 <code>research_data/</code> 下的文件,只给模型留个路径。</li>
+    <li><span class="part">① 大脑</span> 决定写一段 Python 画图 → 用 <span class="part">⑥ 文件柜</span> 的 <code>write_file</code> 把脚本写进沙箱。</li>
+    <li>遵照 <span class="part">② 说明书</span> 的 Write→Execute 规矩 → 用 <span class="part">⑥ 实验室</span> 的 <code>execute</code> 真的跑这段代码,生成 PNG。</li>
+    <li>万一画图要用专业绘图库或某个科学数据源 → 可能去 <span class="part">④ 资料室</span> 翻一份 SKILL.md,或用 ToolUniverse 网关 <code>search→run</code> 取数据。</li>
+    <li>全程 <span class="part">⑦ 主管</span> 的 <code>sse</code> 把每一步(thinking / tool_call / tool_result)实时推给前端 —— 这就是你看到的「一步步思考」。</li>
+  </ol>
+  <p>看明白没?<b>没有任何一个零件能单独完成这件事。</b>是这七样在循环里配合,才把「画个图」这种需要好几步的任务做出来。工厂的全部意义,就是<b>提前把这套班子配齐</b>。</p>
+
+  <h2><span class="n">6</span>三个常见误区(读完务必能反驳)</h2>
+  <div class="myth">
+    <div class="row"><div class="x">✗ 误区:智能体的所有能力都在 tools 列表里。</div><div class="ok">✓ 真相:文件/执行走 backend;1900 个科学工具藏在 3 个网关后。tools 只是冰山一角。</div></div>
+    <div class="row"><div class="x">✗ 误区:deep_agent() 会开始处理用户的请求。</div><div class="ok">✓ 真相:它只「入职装配」,办完就交人。真正干活(跑循环)是 Runner 的 astream。</div></div>
+    <div class="row"><div class="x">✗ 误区:要改智能体的行为,就得改模型或改代码逻辑。</div><div class="ok">✓ 真相:绝大多数行为由 system_prompt 这份「说明书」决定,改文本即可。</div></div>
+  </div>
+
+  <h2><span class="n">7</span>回忆练习(合上笔记,凭记忆答)</h2>
+  <p style="font-size:.92rem;color:var(--muted)">努力回忆本身就是记得牢的关键。第 4 题考的是「为什么」,最值钱。</p>
+  <div class="quiz" id="quiz">
+    <div data-q>
+      <p class="q">Q1. 「读文件 / 写文件 / 执行命令」这些能力,是通过哪个参数接入的?</p>
+      <button class="opt" data-ok="0">通过 tools 工具列表逐个注册接入</button>
+      <button class="opt" data-ok="1">通过 backend 文件后端的路由接入</button>
+      <button class="opt" data-ok="0">通过 system_prompt 提示词描述接入</button>
+      <div class="fb" data-fb></div>
+    </div>
+    <hr style="border:none;border-top:1px dashed var(--rule);margin:1.1rem 0">
+    <div data-q>
+      <p class="q">Q2. ToolUniverse 的 1900+ 科学工具,是怎么暴露给模型的?</p>
+      <button class="opt" data-ok="0">把一千九百个工具全部绑定给模型</button>
+      <button class="opt" data-ok="1">用三个网关工具按需检索再调用</button>
+      <button class="opt" data-ok="0">由沙箱后端在执行时动态地加载</button>
+      <div class="fb" data-fb></div>
+    </div>
+    <hr style="border:none;border-top:1px dashed var(--rule);margin:1.1rem 0">
+    <div data-q>
+      <p class="q">Q3. 在 <code>create_deep_agent(**agent_kwargs)</code> 之前,工厂主要在做什么?</p>
+      <button class="opt" data-ok="1">把模型/工具/后端等装进参数字典里</button>
+      <button class="opt" data-ok="0">把用户的消息逐条翻译成最终的答案</button>
+      <button class="opt" data-ok="0">把图里的每个节点都依次地执行一遍</button>
+      <div class="fb" data-fb></div>
+    </div>
+    <hr style="border:none;border-top:1px dashed var(--rule);margin:1.1rem 0">
+    <div data-q>
+      <p class="q">Q4.(直觉题)为什么不把 1900 个工具一次性全绑给模型?</p>
+      <button class="opt" data-ok="0">因为有些工具的运行速度实在太慢了</button>
+      <button class="opt" data-ok="1">因为会撑爆上下文且让模型挑花眼</button>
+      <button class="opt" data-ok="0">因为大多数工具之间会互相产生冲突</button>
+      <div class="fb" data-fb></div>
+    </div>
+  </div>
+
+  <div class="src-box">
+    📖 <b>本课首选一手资料</b>:<a href="https://docs.langchain.com/oss/python/deepagents/overview">DeepAgents Overview(LangChain 官方)</a><br>
+    它列了「四大支柱」:planning / filesystem / sub-agents / memory。读的时候做个对照练习:本课 7 个字段,分别对应它哪根支柱?你会发现 ScienceClaw 几乎是逐项把这些支柱填实。
+  </div>
+
+  <div class="ask">
+    💬 <b>我是你的老师,卡住就问。</b> 想更深可以挑:「<code>get_llm_model</code> 怎么用一套代码兼容 GLM/Qwen/Kimi 这些不同厂商?」「<code>SummarizationMiddleware</code> 到底在第几 token 触发压缩、压缩了会丢信息吗?」「<code>virtual_mode=True</code> 是什么、为什么内置技能要只读?」—— 我就着真实代码展开。
+  </div>
+
+  <footer>
+    <b>下一课预告</b>:第 3 课 ——「<b>State 与消息</b>」。我们终于钻进循环内部:<code>{"messages":[...]}</code> 里到底装了什么、Human/AI/Tool 三种消息怎么你追我赶、以及关掉浏览器再回来,会话历史是怎么从 MongoDB 一条条重建出来的(这关系到「智能体为什么记得住上下文」)。<br><br>
+    上一课 · <a href="0001-the-agentic-loop.html">第 1 课:智能体循环</a>　|　参考 · <a href="../reference/glossary.html">术语表</a>　|　任务 · <a href="../MISSION.md">MISSION.md</a>
+  </footer>
+
+</div>
+
+<script>
+  document.querySelectorAll('#quiz [data-q]').forEach(function(block){
+    var fb = block.querySelector('[data-fb]');
+    var done = false;
+    block.querySelectorAll('.opt').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        if(done) return;
+        done = true;
+        var ok = btn.getAttribute('data-ok') === '1';
+        if(ok){ btn.classList.add('correct'); fb.textContent = '✓ 正确。'; fb.style.color = '#1f6b3a'; }
+        else{
+          btn.classList.add('wrong'); fb.textContent = '✗ 再想想——回到对应小节的直觉框。'; fb.style.color = '#9a2020';
+          block.querySelector('.opt[data-ok="1"]').classList.add('correct');
+        }
+      });
+    });
+  });
+</script>
+</body>
+</html>

@@ -31,7 +31,7 @@ _cached_tools: list[StructuredTool] = []
 _SANDBOX_REST_URL = os.environ.get("SANDBOX_REST_URL", "http://sandbox:8080")
 _TOOL_RUNNER_PATH = "/app/_tool_runner.py"
 _TOOLS_DIR_IN_SANDBOX = "/app/Tools"
-_EXECUTE_TIMEOUT = 120
+_EXECUTE_TIMEOUT = int(os.environ.get("TOOL_EXEC_TIMEOUT", "120"))
 
 _START_MARKER = ">>>TOOL_RESULT_JSON>>>"
 _END_MARKER = "<<<TOOL_RESULT_JSON<<<"

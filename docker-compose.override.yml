@@ -1,0 +1,10 @@
+services:
+  sandbox:
+    image: scienceclaw-sandbox-rnet:local    # ← 覆盖官方镜像,用你的派生版
+    volumes:
+      - /Users/song/Developer/Reaction:/opt/reaction:ro
+    environment:
+      PYTHONPATH: /opt/reaction
+  backend:
+    environment:
+      TOOL_EXEC_TIMEOUT: "360"               # ← 配合下面的补丁

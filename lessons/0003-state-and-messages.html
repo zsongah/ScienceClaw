@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 3 课 · State 与消息:智能体「记忆」的真相</title>
+<style>
+  :root{
+    --ink:#1a1a1a; --muted:#6b6b6b; --rule:#e3ddd0; --bg:#fffef9;
+    --accent:#7a1f1f; --code-bg:#f4f1e8; --link:#7a1f1f; --ok:#1f6b3a; --no:#9a2020;
+    --intu:#1d4e6b; --intu-bg:#eef4f8;
+    --human:#1d4e6b; --ai:#7a1f1f; --tool:#1f6b3a;
+  }
+  *{box-sizing:border-box}
+  html{font-size:17px}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Iowan Old Style","Palatino Linotype","Palatino",Georgia,"Songti SC","STSong",serif;
+    line-height:1.68; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:740px; margin:0 auto; padding:3.5rem 1.6rem 6rem}
+  .kicker{font-size:.72rem; letter-spacing:.22em; text-transform:uppercase; color:var(--accent); font-family:ui-sans-serif,system-ui,sans-serif; margin:0 0 .6rem}
+  h1{font-size:2.05rem; line-height:1.18; margin:0 0 .4rem; font-weight:600; letter-spacing:-.015em}
+  .deck{color:var(--muted); font-size:1.05rem; margin:0 0 1.6rem; font-style:italic}
+  .meta{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.76rem; color:var(--muted); margin:0 0 2rem; padding-bottom:1.2rem; border-bottom:1px solid var(--rule)}
+  h2{font-size:1.34rem; margin:2.8rem 0 .7rem; font-weight:600; letter-spacing:-.01em; padding-top:.4rem}
+  h2 .n{color:var(--accent); font-family:ui-sans-serif,system-ui,sans-serif; font-size:.8rem; vertical-align:.25em; margin-right:.45rem}
+  h3{font-size:1.04rem; margin:1.6rem 0 .4rem; font-weight:600; color:#333}
+  p{margin:.8rem 0}
+  b{font-weight:600}
+  code{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace; font-size:.82em; background:var(--code-bg); padding:.08em .35em; border-radius:3px}
+  a{color:var(--link); text-decoration:none; border-bottom:1px solid rgba(122,31,31,.3)}
+  a:hover{border-bottom-color:var(--link)}
+  .lead{font-size:1.07rem}
+  .recall{background:#efe6e6; border-radius:8px; padding:.7rem 1rem; margin:1.4rem 0; font-size:.9rem; font-family:ui-sans-serif,system-ui,sans-serif}
+
+  .intu{background:var(--intu-bg); border:1px solid #cfe0ea; border-left:4px solid var(--intu); border-radius:8px; padding:1.05rem 1.25rem; margin:1.5rem 0}
+  .intu .lbl{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--intu); font-weight:700; margin:0 0 .5rem}
+  .intu p{margin:.55rem 0}
+  .intu p:first-of-type{margin-top:0}
+
+  pre{background:#f7f4ec; border:1px solid var(--rule); border-left:3px solid var(--accent); border-radius:6px; padding:.9rem 1rem; overflow-x:auto; font-size:.8rem; line-height:1.55; font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace; margin:1rem 0 .3rem}
+  pre .cm{color:#9a8f7a}
+  pre .k{color:#7a1f1f}
+  .filetag{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.74rem; color:var(--muted); margin:0 0 1.2rem; padding-left:.2rem}
+
+  table.parts{width:100%; border-collapse:collapse; margin:1.2rem 0; font-size:.9rem}
+  table.parts th{text-align:left; font-family:ui-sans-serif,system-ui,sans-serif; font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); border-bottom:2px solid var(--ink); padding:.5rem .55rem}
+  table.parts td{border-bottom:1px solid var(--rule); padding:.7rem .55rem; vertical-align:top}
+  table.parts .src{color:var(--muted); font-size:.76rem; font-family:ui-sans-serif,system-ui,sans-serif; display:block; margin-top:.25rem}
+
+  /* transcript visual */
+  .ts{margin:1.2rem 0; font-family:ui-sans-serif,system-ui,sans-serif; font-size:.86rem}
+  .msg{border-radius:8px; padding:.6rem .85rem; margin:.5rem 0; border:1px solid var(--rule); position:relative}
+  .msg .tag{font-size:.66rem; letter-spacing:.1em; text-transform:uppercase; font-weight:700; display:block; margin-bottom:.2rem}
+  .msg.h{background:#eef4f8; border-color:#cfe0ea} .msg.h .tag{color:var(--human)}
+  .msg.a{background:#f6eded; border-color:#e0c8c8} .msg.a .tag{color:var(--ai)}
+  .msg.t{background:#eef5ef; border-color:#cbe0d1} .msg.t .tag{color:var(--tool)}
+  .msg .id{font-family:"SF Mono",monospace; font-size:.74em; background:#fff; padding:.05em .35em; border-radius:3px; border:1px solid var(--rule)}
+  .chase{text-align:center; color:var(--muted); font-size:1.1rem; margin:-.1rem 0}
+  .link-note{font-size:.78rem; color:var(--muted); font-style:italic; margin:.3rem 0 0}
+
+  .insight{background:#fff; border:1px solid var(--rule); border-radius:8px; padding:1rem 1.2rem; margin:1.4rem 0}
+  .insight .lbl{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); margin:0 0 .5rem}
+
+  .trace{counter-reset:step; margin:1.2rem 0; padding:0; list-style:none; font-family:ui-sans-serif,system-ui,sans-serif; font-size:.9rem}
+  .trace li{position:relative; padding:.55rem 0 .55rem 2.4rem; border-bottom:1px dashed var(--rule)}
+  .trace li:last-child{border-bottom:none}
+  .trace li::before{counter-increment:step; content:counter(step); position:absolute; left:0; top:.5rem; width:1.6rem; height:1.6rem; background:var(--accent); color:#fff; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:.78rem; font-weight:700}
+
+  .callout{background:#f4f1e8; border-radius:8px; padding:1rem 1.2rem; margin:1.6rem 0; font-size:.95rem}
+  .callout .t{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.72rem; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); margin:0 0 .35rem}
+
+  .myth{border:1px solid var(--rule); border-radius:8px; padding:.3rem 1.2rem; margin:1.2rem 0; background:#fff}
+  .myth .row{padding:.8rem 0; border-bottom:1px solid var(--rule)}
+  .myth .row:last-child{border-bottom:none}
+  .myth .x{color:var(--no); font-weight:600; font-family:ui-sans-serif,system-ui,sans-serif; font-size:.88rem}
+  .myth .ok{color:var(--ok); font-weight:600; font-family:ui-sans-serif,system-ui,sans-serif; font-size:.88rem; margin-top:.2rem}
+
+  .quiz{margin:1.1rem 0 0; border:1px solid var(--rule); border-radius:8px; padding:1.1rem 1.2rem; background:#fff}
+  .quiz .q{font-weight:600; margin:0 0 .7rem}
+  .opt{display:block; width:100%; text-align:left; font:inherit; font-size:.95rem; background:#fbf9f3; border:1px solid var(--rule); border-radius:6px; padding:.6rem .8rem; margin:.4rem 0; cursor:pointer; transition:.12s}
+  .opt:hover{background:#f4efe3}
+  .opt.correct{background:#e7efe9; border-color:var(--ok); color:var(--ok)}
+  .opt.wrong{background:#f6e7e7; border-color:var(--no); color:var(--no)}
+  .fb{font-family:ui-sans-serif,system-ui,sans-serif; font-size:.86rem; margin-top:.6rem; min-height:1.2em; color:var(--muted)}
+
+  footer{margin-top:3rem; padding-top:1.3rem; border-top:1px solid var(--rule); font-family:ui-sans-serif,system-ui,sans-serif; font-size:.86rem; color:var(--muted)}
+  footer a{color:var(--link)}
+  .src-box{background:#fff; border:1px solid var(--rule); border-radius:8px; padding:.9rem 1.1rem; margin:1.6rem 0; font-family:ui-sans-serif,system-ui,sans-serif; font-size:.9rem}
+  .ask{background:#efe6e6; border-radius:8px; padding:.9rem 1.1rem; margin:1.6rem 0; font-size:.95rem}
+  @media print{body{background:#fff} .opt{cursor:default} a{border:none;color:var(--ink)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <p class="kicker">ScienceClaw · 后端智能体引擎 · 第 3 课</p>
+  <h1>State 与消息:智能体「记忆」的真相</h1>
+  <p class="deck">智能体凭什么「记得」上一步、记得昨天的对话?答案会颠覆你的直觉 —— 它其实什么都不记得。</p>
+  <p class="meta">阅读约 13 分钟 · 含 2 个核心直觉 · 1 段消息追逐图 · 1 个「记忆」祛魅 · 误区 · 回忆练习</p>
+
+  <div class="recall">
+    🔁 <b>先回忆前两课</b>:第 1 课说引擎是个<b>循环</b>(模型→工具→模型);第 2 课说工厂把<b>七样零件</b>装进图。<br>
+    那么问题来了 —— 在这个循环里,<b>一圈圈传递、被反复读写的那份「数据」,到底长什么样?</b> 这就是本课主角:<b>State</b>。
+  </div>
+
+  <h2><span class="n">0</span>先接受一个反直觉的事实:大模型是「失忆症患者」</h2>
+  <p class="lead">几乎所有新手都默认:大模型像人一样,聊着聊着就「记住」了上下文。<b>大错特错。</b></p>
+  <p>大模型(LLM)的每一次调用,都是<b>彻底独立、互不相识</b>的。它处理完你这句话,转头就<b>忘得一干二净</b> —— 下一次调用时,它对「刚才发生了什么」毫无印象。它是<b>无状态的(stateless)</b>。</p>
+
+  <div class="intu">
+    <p class="lbl">🧠 核心直觉 ① · 「失忆的天才顾问」</p>
+    <p>想象你雇了一位绝顶聪明、但<b>每次见面就把之前全忘光</b>的顾问。你每次找他,都得<b>从头把整本案卷念给他听</b>:「上周你建议我查 A,我查了得到 B,然后你让我算 C……现在请继续。」念完,他凭这本案卷瞬间进入状态,给出下一步;然后又忘光。</p>
+    <p>那本<b>每次都要重新念一遍的案卷</b>,就是 <b>State</b>。智能体所谓的「记忆」,根本不是模型记住了什么,而是 <b>系统每一轮都把完整对话重新喂给它</b> 造成的<b>错觉</b>。记住这一点,本课后面全部豁然开朗。</p>
+  </div>
+
+  <h2><span class="n">1</span>State 是什么:一个字典,核心是 messages 列表</h2>
+  <p>在 LangGraph 里,那本「案卷」就是流经整张图的 <b>State</b> —— 一个字典。本项目喂进循环的输入,核心只有一个键:</p>
+  <pre>input_messages = {<span class="k">"messages"</span>: history_messages + [HumanMessage(content=enriched_query)]}
+
+<span class="cm"># 然后喂进上一课的「转圈」那行：</span>
+async for stream_event in agent.astream(input_messages, ...):</pre>
+  <p class="filetag">deepagent/runner.py:468 · 515</p>
+  <p>就这么朴素:<code>State = {"messages": [一长串消息]}</code>。第 1 课说图的每个<b>节点</b>都读写共享数据 —— 它们读写的,就是这个 <code>messages</code> 列表。模型节点读完整列表 → 想出下一步 → <b>往列表末尾追加</b>自己的话;工具节点执行完 → 也往末尾<b>追加</b>结果。</p>
+
+  <div class="intu">
+    <p class="lbl">🧠 直觉 · 「只能往后写的账本」</p>
+    <p><code>messages</code> 是一本 <b>append-only(只增不改)的账本</b>。循环每转一圈,就在账本末尾添几笔,<b>从不修改或删除已有的记录</b>。整个智能体的运转,本质上就是<b>「读整本账 → 添一笔 → 再读整本账 → 再添一笔」</b>。理解了这个,你就理解了 90% 的 State。</p>
+  </div>
+
+  <h2><span class="n">2</span>账本里只有三种「笔」:Human / AI / Tool</h2>
+  <p>这本账记的每一笔,都是三种「消息(Message)」之一。它们是 LangChain 的标准类型,本项目从头到尾就用这三种:</p>
+
+  <table class="parts">
+    <thead><tr><th style="width:9rem">消息类型</th><th>谁写的 · 装了什么(直觉)</th></tr></thead>
+    <tbody>
+      <tr><td><b style="color:var(--human)">HumanMessage</b><br><span class="src">用户的话</span></td><td>你说的话。只有一个 <code>content</code>(文本)。<br><i>= 你向顾问提的问题。</i></td></tr>
+      <tr><td><b style="color:var(--ai)">AIMessage</b><br><span class="src">模型的话</span></td><td>模型的输出。可能带 <code>content</code>(说给你听的文本),<b>也可能带 <code>tool_calls</code></b>(一句「我要调用工具 X,参数是…」)。<b>两者可只有其一</b> —— 当它只想调工具、没话说时,<code>content=""</code> 但 <code>tool_calls</code> 非空。<br><i>= 顾问的「我的想法」或「我要你去查 X」。</i></td></tr>
+      <tr><td><b style="color:var(--tool)">ToolMessage</b><br><span class="src">工具的回话</span></td><td>某个工具执行后的结果。带 <code>content</code>(结果)+ <code>tool_call_id</code>(回应的是<b>哪一次</b>调用)+ <code>name</code>(工具名)。<br><i>= 你按顾问吩咐去查,把查到的东西带回来。</i></td></tr>
+    </tbody>
+  </table>
+  <p class="filetag">真实构造见 runner.py:266 (Human) · 250 (AI+tool_calls) · 293 (Tool)</p>
+
+  <h2><span class="n">3</span>三种消息怎么「你追我赶」</h2>
+  <p>把上一课「画 GDP 折线图」的前两圈循环,写成账本,长这样 —— 注意那个<b>把请求和回答串起来的编号</b>:</p>
+
+  <div class="ts">
+    <div class="msg h"><span class="tag">Human</span>帮我画一张 2000 年以来美国 GDP 的折线图</div>
+    <div class="chase">↓ 模型读完账本,决定先联网</div>
+    <div class="msg a"><span class="tag">AI · content="" + tool_calls</span>我要调用 <b>web_search</b>(query="US GDP 2000–2024")　<span class="id">id: call_7a3</span></div>
+    <div class="chase">↓ 系统执行工具,把结果接回去</div>
+    <div class="msg t"><span class="tag">Tool</span>(搜索结果:2000 年 10.25 万亿…)　回应　<span class="id">tool_call_id: call_7a3</span></div>
+    <div class="chase">↓ 模型再读<b>整本</b>账(现在多了两笔),决定下一步</div>
+    <div class="msg a"><span class="tag">AI · content + tool_calls</span>数据拿到了,现在写画图脚本 →我要调用 <b>write_file</b>(...)　<span class="id">id: call_b1c</span></div>
+    <p class="link-note">…如此往复,直到某一轮模型给出一个<b>只有 content、没有 tool_calls</b> 的 AIMessage —— 那就是「最终答案」,循环结束(呼应第 1 课的「停止条件」)。</p>
+  </div>
+
+  <div class="intu">
+    <p class="lbl">🧠 直觉 · 「<code>tool_call_id</code> = 取餐号」</p>
+    <p>模型可能<b>一口气发起好几个工具调用</b>,结果也会陆续回来 —— 怎么知道哪个结果对应哪个请求?靠 <code>tool_call_id</code>。AI 发起调用时给每个请求一个号(<code>call_7a3</code>),工具回来时带着同一个号。<b>就像奶茶店的取餐号</b>:你点单拿号,做好了叫号,绝不会拿错杯。这个「号」是 Human/AI/Tool 三种消息能正确咬合的关键。</p>
+  </div>
+
+  <h2><span class="n">4</span>祛魅:「关掉浏览器明天再来,它还记得」是怎么做到的?</h2>
+  <p>既然模型每次都失忆,那你今天聊到一半、明天打开还能接着聊 —— 这份「跨会话记忆」从哪来?答案完全符合第 0 节的直觉:<b>把昨天那本账,从数据库里重新念一遍。</b></p>
+  <p>每一步发生的事(你说了什么、模型调了什么工具、工具返回什么),都被当成<b>事件(event)</b>存进 MongoDB 里的 <code>session.events</code>。下次你再发消息,<code>_build_history_messages()</code> 就把这些事件<b>逆向翻译回</b> Human/AI/Tool 消息,拼成账本前半段:</p>
+  <pre><span class="cm"># 遍历存档的事件，逆向重建消息列表</span>
+for evt in session.events:
+    if event_type == <span class="k">"message"</span> and role == <span class="k">"user"</span>:
+        messages.append(HumanMessage(content=content))
+    elif event_type == <span class="k">"tool"</span> and status == <span class="k">"calling"</span>:
+        pending_tool_calls.append(data)        <span class="cm"># 攒着…</span>
+    elif event_type == <span class="k">"tool"</span> and status == <span class="k">"called"</span>:
+        _flush_pending_calls()                 <span class="cm"># …凑成一条 AIMessage(tool_calls=…)</span>
+        messages.append(ToolMessage(content=..., tool_call_id=...))</pre>
+  <p class="filetag">deepagent/runner.py:214–297 · _build_history_messages()</p>
+  <p>所以第 2 课那个 <code>history_messages</code> 的来历,现在闭环了:<b>它就是「把数据库里的事件重新念成消息」的产物。</b>「记忆」=「存档 + 每次重放」,没有任何魔法。</p>
+
+  <h2><span class="n">5</span>账本会越来越厚:三重裁剪</h2>
+  <p>麻烦来了:对话越久,账本越厚,但模型的<b>上下文窗口是有限的</b>(装不下无限长的账)。念太多还烧钱、变慢。所以重建历史时有<b>三重裁剪</b>,从最旧的开始丢:</p>
+  <table class="parts">
+    <thead><tr><th style="width:11rem">裁剪</th><th>怎么做 · 为什么</th></tr></thead>
+    <tbody>
+      <tr><td><b>① 单条截断</b></td><td>单条太长的 AI 回复 / 工具结果直接截短(如工具结果上限 2000 字)。<i>太啰嗦的一笔,只记摘要。</i><span class="src">runner.py:209–211, 290</span></td></tr>
+      <tr><td><b>② 按轮次</b></td><td>只保留最近 <code>max_rounds</code>(默认 6)轮对话。<i>只念最近几次会面。</i><span class="src">runner.py:307–309</span></td></tr>
+      <tr><td><b>③ 按 token 预算</b></td><td>估算总 token,超预算就<b>从最旧的轮次开始整轮丢</b>,直到塞得下。<i>案卷太厚念不完 → 撕掉最早几页。</i><span class="src">runner.py:312–326</span></td></tr>
+    </tbody>
+  </table>
+  <p>还有一条容易忽略但很关键的「<b>第三趟清理</b>」:重建后<b>绝不能让账本以 ToolMessage 开头</b>。</p>
+  <div class="intu">
+    <p class="lbl">🧠 直觉 · 「不能有没头没脑的『回话』」</p>
+    <p>一条 ToolMessage 是「<b>对某次调用的回答</b>」。如果裁剪后账本第一笔就是个工具结果,却找不到它对应的那次 AI 调用 —— 就成了一句<b>没有问题的答案</b>,模型 API 会直接报错(孤儿消息)。所以代码会把开头这种「孤儿回话」清掉(runner.py:328–334)。这解释了你以后调历史裁剪时可能遇到的一类诡异报错。</p>
+  </div>
+
+  <h2><span class="n">6</span>三个常见误区(读完务必能反驳)</h2>
+  <div class="myth">
+    <div class="row"><div class="x">✗ 误区:大模型会「记住」之前的对话。</div><div class="ok">✓ 真相:模型每次调用都失忆。记忆是系统每轮重放整本 messages 账造成的错觉。</div></div>
+    <div class="row"><div class="x">✗ 误区:跨会话记忆靠模型内部存储。</div><div class="ok">✓ 真相:对话以事件存进 MongoDB,下次用 _build_history_messages 逆向重建成消息。</div></div>
+    <div class="row"><div class="x">✗ 误区:历史越全越好,应该把所有消息都喂进去。</div><div class="ok">✓ 真相:窗口有限 + 烧钱,必须三重裁剪、从最旧丢起,还得防「孤儿 ToolMessage」。</div></div>
+  </div>
+
+  <h2><span class="n">7</span>回忆练习(合上笔记,凭记忆答)</h2>
+  <p style="font-size:.92rem;color:var(--muted)">第 4 题是直觉题,最值钱。</p>
+  <div class="quiz" id="quiz">
+    <div data-q>
+      <p class="q">Q1. 智能体的「记忆」本质上是什么?</p>
+      <button class="opt" data-ok="0">模型在内部悄悄存住了所有的对话</button>
+      <button class="opt" data-ok="1">系统每轮把整本消息账重放给模型</button>
+      <button class="opt" data-ok="0">中间件把摘要写进了模型的权重里</button>
+      <div class="fb" data-fb></div>
+    </div>
+    <hr style="border:none;border-top:1px dashed var(--rule);margin:1.1rem 0">
+    <div data-q>
+      <p class="q">Q2. <code>tool_call_id</code> 这个字段是用来干什么的?</p>
+      <button class="opt" data-ok="1">把某个工具结果对回它的那次调用</button>
+      <button class="opt" data-ok="0">给每一个工具标注它的执行优先级</button>
+      <button class="opt" data-ok="0">记录这个工具一共被调用了多少次</button>
+      <div class="fb" data-fb></div>
+    </div>
+    <hr style="border:none;border-top:1px dashed var(--rule);margin:1.1rem 0">
+    <div data-q>
+      <p class="q">Q3. 一条 <code>content=""</code> 但带 <code>tool_calls</code> 的 AIMessage 表示?</p>
+      <button class="opt" data-ok="0">模型出错了,没有产出任何的内容</button>
+      <button class="opt" data-ok="1">模型没话说,只想发起工具的调用</button>
+      <button class="opt" data-ok="0">模型已完成,这就是它的最终答复</button>
+      <div class="fb" data-fb></div>
+    </div>
+    <hr style="border:none;border-top:1px dashed var(--rule);margin:1.1rem 0">
+    <div data-q>
+      <p class="q">Q4.(直觉题)为什么历史不能以一条 ToolMessage 开头?</p>
+      <button class="opt" data-ok="0">因为工具结果通常都比较长会超预算</button>
+      <button class="opt" data-ok="1">因为它成了没有对应提问的孤儿回答</button>
+      <button class="opt" data-ok="0">因为工具消息必须紧跟在用户消息后面</button>
+      <div class="fb" data-fb></div>
+    </div>
+  </div>
+
+  <div class="src-box">
+    📖 <b>本课首选一手资料</b>:<a href="https://docs.langchain.com/oss/python/langgraph/overview">LangGraph Overview · State 一节</a>(配 <a href="https://realpython.com/langgraph-python/">Real Python 的 LangGraph 教程</a> 更易懂)。<br>
+    读的时候带着本课的「账本」直觉去看官方说的 "shared state dictionary",会比第 1 课时理解得深一层。
+  </div>
+
+  <div class="ask">
+    💬 <b>卡住就问我。</b> 想更深可以挑:「<code>_estimate_message_tokens</code> 是怎么估 token 的、准不准?」「第 2 课的 <code>SummarizationMiddleware</code> 压缩历史,和本课的『三重裁剪』是什么关系、谁先谁后?」「为什么 <code>session.events</code> 存的是事件而不是直接存消息?」</div>
+
+  <footer>
+    <b>下一课预告</b>:第 4 课 ——「<b>四层工具体系 &amp; @tool 热加载</b>」。这一课跟你手头的 reactnet 工具<b>直接相关</b>:我们会看 <code>@tool</code> 函数怎么被 <code>DirWatcher</code> 监控、丢进 <code>Tools/</code> 就<b>免重启热加载</b>,以及 ToolUniverse 那 3 个网关在底层怎么真正触达 1900 个工具。<br><br>
+    上一课 · <a href="0002-the-agent-factory.html">第 2 课:deep_agent() 工厂</a>　|　参考 · <a href="../reference/glossary.html">术语表</a>　|　任务 · <a href="../MISSION.md">MISSION.md</a>
+  </footer>
+
+</div>
+
+<script>
+  document.querySelectorAll('#quiz [data-q]').forEach(function(block){
+    var fb = block.querySelector('[data-fb]');
+    var done = false;
+    block.querySelectorAll('.opt').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        if(done) return;
+        done = true;
+        var ok = btn.getAttribute('data-ok') === '1';
+        if(ok){ btn.classList.add('correct'); fb.textContent = '✓ 正确。'; fb.style.color = '#1f6b3a'; }
+        else{
+          btn.classList.add('wrong'); fb.textContent = '✗ 再想想——回到对应小节的直觉框。'; fb.style.color = '#9a2020';
+          block.querySelector('.opt[data-ok="1"]').classList.add('correct');
+        }
+      });
+    });
+  });
+</script>
+</body>
+</html>
